@@ -1,1 +1,30 @@
-{"name":"better. Habit Tracker","short_name":"better.","description":"Спокойный трекер ежедневных привычек","lang":"ru","start_url":"/","display":"standalone","background_color":"#f4f5f7","theme_color":"#7567e8","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "name": "better. Habit Tracker",
+  "short_name": "better.",
+  "description": "Привычки, цели и дневник прогресса",
+  "lang": "ru",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f6fa",
+  "theme_color": "#7567e8",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Быстрые отметки",
+      "short_name": "Виджет",
+      "url": "/#widget",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Календарь",
+      "url": "/#calendar",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
