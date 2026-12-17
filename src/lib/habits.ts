@@ -1,51 +1,119 @@
-import type { AppData, Habit, HabitEntry, Schedule } from '../types';
+import type { Habit, HabitEntry, Schedule } from '../types'
+import { dateKey, daysBetween, fromKey, shiftDate, weekStart } from './dates'
+export { dateKey, fromKey, shiftDate } from './dates'
 
-export const dateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-export const fromKey = (key: string) => { const [y,m,d]=key.split('-').map(Number); return new Date(y,m-1,d) };
-export const shiftDate = (key:string, days:number) => { const d=fromKey(key); d.setDate(d.getDate()+days); return dateKey(d) };
-export const entryFor = (habit: Habit, date = dateKey()) => habit.entries.find(entry=>entry.date===date);
-export const valueFor = (habit: Habit, date = dateKey()) => entryFor(habit,date)?.value ?? 0;
-export const isComplete = (habit: Habit, date = dateKey()) => entryFor(habit,date)?.completed ?? false;
-export const completion = (habit: Habit, date = dateKey()) => Math.min(100, Math.round(valueFor(habit,date)/habit.target*100));
+export const entryFor = (h: Habit, date = dateKey()) => h.entries.find((e) => e.date === date)
+export const valueFor = (h: Habit, date = dateKey()) => entryFor(h, date)?.value ?? 0
+export const isComplete = (h: Habit, date = dateKey()) => entryFor(h, date)?.completed ?? false
+export const completion = (h: Habit, date = dateKey()) =>
+  Math.min(100, Math.round((valueFor(h, date) / h.target) * 100))
 
-export function isScheduled(schedule: Schedule, dateKeyValue: string): boolean {
-  const date=fromKey(dateKeyValue); if(date < fromKey(schedule.startDate)) return false;
-  if(schedule.type==='daily') return true;
-  if(schedule.type==='weekdays') return schedule.days.includes(date.getDay());
-  if(schedule.type==='interval') return Math.floor((date.getTime()-fromKey(schedule.startDate).getTime())/86400000)%(schedule.interval||1)===0;
-  return schedule.days.length ? schedule.days.includes(date.getDay()) : true;
+export function isScheduled(s: Schedule, date: string) {
+  if (date < s.startDate) return false
+  if (s.type === 'weekdays') return s.days.includes(fromKey(date).getDay())
+  if (s.type === 'interval') return daysBetween(s.startDate, date) % (s.interval ?? 1) === 0
+  return true
 }
 
-export function calculateStreak(habit: Habit, today = new Date()): number {
-  let cursor=dateKey(today); let streak=0; let inspected=0;
-  if(isScheduled(habit.schedule,cursor)&&!isComplete(habit,cursor)) cursor=shiftDate(cursor,-1);
-  while(inspected++<3660){
-    if(!isScheduled(habit.schedule,cursor)){cursor=shiftDate(cursor,-1);continue}
-    if(!isComplete(habit,cursor)) break;
-    streak++; cursor=shiftDate(cursor,-1);
+export function weekProgress(h: Habit, date: string) {
+  const monday = weekStart(date)
+  const entries = h.entries.filter(
+    (e) => e.date >= monday && e.date >= h.schedule.startDate && e.date <= date,
+  )
+  return { done: entries.filter((e) => e.completed).length, protected: entries.some((e) => e.frozen) }
+}
+
+export function canLog(h: Habit, date: string) {
+  return (!h.archived || (!!h.archivedOn && date < h.archivedOn)) && isScheduled(h.schedule, date)
+}
+
+// Flexible targets only count as misses when there aren't enough days left to catch up.
+export function plannedOn(h: Habit, date: string, today = dateKey()) {
+  if (!canLog(h, date)) return false
+  if (h.schedule.type !== 'weekly') return true
+  const entry = entryFor(h, date)
+  if (entry?.completed || entry?.frozen || entry?.value) return true
+  const week = weekProgress(h, date)
+  const left = (h.schedule.count ?? 1) - week.done - (date < today && week.protected ? 1 : 0)
+  return left > 0 && (date >= today || left >= 7 - daysBetween(weekStart(date), date))
+}
+
+export function streaks(h: Habit, today = dateKey()) {
+  const start = h.schedule.startDate
+  const through = h.archivedOn && h.archivedOn <= today ? shiftDate(h.archivedOn, -1) : today
+  let current = 0,
+    best = 0
+  const record = (completed: boolean, protectedPeriod: boolean, open: boolean) => {
+    if (completed) current++
+    else if (!protectedPeriod && !open) current = 0
+    best = Math.max(best, current)
   }
-  return streak;
+  const entries = new Map(h.entries.map((e) => [e.date, e]))
+  const first = h.entries.reduce((min, e) => (e.date < min ? e.date : min), through)
+  let cursor = start > first ? start : first
+  if (h.schedule.type === 'weekly') {
+    for (let monday = weekStart(cursor); monday <= through; monday = shiftDate(monday, 7)) {
+      let done = 0,
+        frozen = false
+      for (let i = 0; i < 7; i++) {
+        const key = shiftDate(monday, i)
+        if (key < start || key > through) continue
+        const e = entries.get(key)
+        if (e?.completed) done++
+        if (e?.frozen) frozen = true
+      }
+      const target = h.schedule.count ?? 1
+      record(done >= target, frozen && done + 1 >= target, shiftDate(monday, 6) >= through)
+    }
+  } else {
+    for (; cursor <= through; cursor = shiftDate(cursor, 1)) {
+      if (!isScheduled(h.schedule, cursor)) continue
+      const e = entries.get(cursor)
+      record(!!e?.completed, !!e?.frozen, cursor === through)
+    }
+  }
+  return { current, best }
+}
+export const calculateStreak = (habit: Habit, today = new Date()) => streaks(habit, dateKey(today)).current
+export const streakUnit = (h: Habit) => (h.schedule.type === 'weekly' ? 'нед.' : 'дн.')
+
+export function upsertEntry(h: Habit, date: string, value: number): Habit {
+  const next = Math.max(0, Math.min(value, h.target))
+  const entry: HabitEntry = {
+    date,
+    value: next,
+    completed: next >= h.target,
+    updatedAt: new Date().toISOString(),
+  }
+  return { ...h, entries: [...h.entries.filter((e) => e.date !== date), entry] }
 }
 
-export function upsertEntry(habit: Habit, date: string, value: number): Habit {
-  const next=Math.max(0,Math.min(value,habit.target));
-  const entry:HabitEntry={date,value:next,completed:next>=habit.target,updatedAt:new Date().toISOString()};
-  return {...habit,entries:[...habit.entries.filter(item=>item.date!==date),entry]};
+export function toggleFreeze(h: Habit, date: string, today = dateKey()): Habit {
+  if (date > today || !canLog(h, date)) return h
+  const entry = entryFor(h, date)
+  if (entry?.frozen) return { ...h, entries: h.entries.filter((e) => e.date !== date) }
+  if (entry?.value || entry?.completed || weekProgress(h, shiftDate(weekStart(date), 6)).protected) return h
+  const frozen = { date, value: 0, completed: false, frozen: true, updatedAt: new Date().toISOString() }
+  return { ...h, entries: [...h.entries.filter((e) => e.date !== date), frozen] }
 }
 
-export function dayCompletion(habits:Habit[],date:string){
-  const planned=habits.filter(h=>!h.archived&&isScheduled(h.schedule,date));
-  return planned.length?Math.round(planned.filter(h=>isComplete(h,date)).length/planned.length*100):0;
+export function dayStats(habits: Habit[], date: string, today = dateKey()) {
+  const planned = habits.filter((h) => plannedOn(h, date, today) && !entryFor(h, date)?.frozen)
+  const done = planned.filter((h) => isComplete(h, date)).length
+  return { done, total: planned.length, rate: planned.length ? Math.round((done / planned.length) * 100) : 0 }
 }
+export const dayCompletion = (habits: Habit[], date: string) => dayStats(habits, date).rate
 
-const today=dateKey();
-const history=(streak:number):HabitEntry[]=>Array.from({length:streak},(_,i)=>({date:shiftDate(today,-i),value:1,completed:true,updatedAt:new Date().toISOString()}));
-const schedule=(type:Schedule['type']='daily',days:number[]=[],interval?:number):Schedule=>({type,days,interval,startDate:shiftDate(today,-120)});
-export const initialData:AppData={version:2,settings:{notifications:false,smartReminders:false,reminderTime:'20:00'},goals:[{id:'health',title:'Здоровое начало',habitIds:['water','steps','workout'],target:30,color:'#7567e8'}],habits:[
- {id:'water',title:'Выпить 2 литра воды',icon:'💧',color:'#5c8df6',period:'Утро',type:'number',target:2,unit:'л',schedule:schedule(),createdAt:shiftDate(today,-120),entries:[...history(18).map(e=>({...e,value:2})),{date:today,value:1.5,completed:false,updatedAt:new Date().toISOString()}]},
- {id:'vitamins',title:'Принять витамины',icon:'✦',color:'#f2b758',period:'Утро',type:'boolean',target:1,unit:'',schedule:schedule(),createdAt:shiftDate(today,-90),entries:history(47)},
- {id:'meditation',title:'Медитация',icon:'◉',color:'#9c7aea',period:'Утро',type:'time',target:10,unit:'мин',schedule:schedule('weekdays',[1,2,3,4,5]),createdAt:shiftDate(today,-60),entries:history(9)},
- {id:'steps',title:'10 000 шагов',icon:'↗',color:'#59b992',period:'День',type:'number',target:10000,unit:'шагов',schedule:schedule(),createdAt:shiftDate(today,-100),entries:[...history(12).map(e=>({...e,value:10000})),{date:today,value:8421,completed:false,updatedAt:new Date().toISOString()}]},
- {id:'workout',title:'Тренировка',icon:'⌁',color:'#ef795f',period:'Вечер',type:'boolean',target:1,unit:'',schedule:schedule('weekdays',[1,3,5]),createdAt:shiftDate(today,-50),entries:history(3)},
- {id:'reading',title:'Читать книгу',icon:'▤',color:'#8b6ad9',period:'Вечер',type:'time',target:30,unit:'мин',schedule:schedule(),createdAt:shiftDate(today,-100),entries:[...history(31).map(e=>({...e,value:30})),{date:today,value:20,completed:false,updatedAt:new Date().toISOString()}]},
-]};
+export function scheduleLabel(h: Habit) {
+  const s = h.schedule
+  switch (s.type) {
+    case 'daily':
+      return 'Каждый день'
+    case 'interval':
+      return 'Интервал ' + s.interval + ' дн.'
+    case 'weekly':
+      return s.count + ' ' + ((s.count ?? 0) > 1 && (s.count ?? 0) < 5 ? 'раза' : 'раз') + ' в неделю'
+    case 'weekdays':
+      return s.days.map((d) => ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][d]).join(', ')
+  }
+}
