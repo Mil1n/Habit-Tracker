@@ -1278,3 +1278,12 @@ header .eyebrow {
     transition: none !important;
   }
 }
+
+.analytics-period {display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
+.analytics-period button {padding:.4rem .8rem;border:1px solid currentColor;border-radius:.6rem;font:inherit;cursor:pointer;background:transparent;color:inherit}
+.analytics-period button[aria-pressed=true] {font-weight:700;outline:2px solid currentColor;outline-offset:1px;}
+.habit-breakdown {display:grid;gap:.7rem;margin-top:1rem}
+.habit-breakdown article {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) 3rem;align-items:center;gap:.7rem}
+.habit-breakdown small {display:block;opacity:.72;font-size:.8rem}
+.habit-breakdown meter {width:100%;height:.65rem}
+.habit-breakdown b {text-align:right;font-variant-numeric:tabular-nums}

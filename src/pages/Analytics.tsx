@@ -1,14 +1,16 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
-import { average, experience, observations, timeline } from '../lib/analytics'
+import { average, experience, observations, timeline, habitBreakdown } from '../lib/analytics'
 import { dayLabel, fromKey } from '../lib/dates'
 import { streaks, streakUnit } from '../lib/habits'
 import type { PageProps } from '../components/ui'
 
 export function Analytics({ data, today }: PageProps) {
   const { habits } = data
+  const [period, setPeriod] = useState<7 | 28 | 90>(28)
   const year = timeline(habits, today, 365)
-  const days = year.slice(-28)
+  const days = year.slice(-period)
+  const breakdown = habitBreakdown(habits, today, period)
   const rate = average(days)
   const { total } = experience(habits)
   const leader = habits.map((h) => ({ h, ...streaks(h, today) })).sort((a, b) => b.best - a.best)[0]
@@ -20,7 +22,7 @@ export function Analytics({ data, today }: PageProps) {
     <>
       <div className="metric-grid">
         <div className="metric">
-          <p className="eyebrow">ЗА 28 ДНЕЙ</p>
+          <p className="eyebrow">ЗА {period} ДНЕЙ</p>
           <strong>{rate === null ? '—' : rate + '%'}</strong>
           <small>В среднем за день с планом</small>
         </div>
@@ -76,8 +78,11 @@ export function Analytics({ data, today }: PageProps) {
         </div>
       </section>
       <section className="page-card chart-card">
-        <p className="eyebrow">ПОСЛЕДНИЕ 28 ДНЕЙ</p>
+        <p className="eyebrow">ПОСЛЕДНИЕ {period} ДНЕЙ</p>
         <h2>Выполнение плана</h2>
+        <div className="analytics-period" role="group" aria-label="Период аналитики">
+          {([7, 28, 90] as const).map(days => <button key={days} type="button" aria-pressed={period === days} onClick={() => setPeriod(days)}>{days} дн.</button>)}
+        </div>
         <div className="trend">
           {days.map((d, i) => (
             <div key={d.date} title={dayLabel(d.date) + ' · ' + (d.total ? d.rate + '%' : 'Нет плана')}>
@@ -85,6 +90,21 @@ export function Analytics({ data, today }: PageProps) {
               <small>{i % 7 === 0 ? d.date.slice(8) : ''}</small>
             </div>
           ))}
+        </div>
+      </section>
+      <section className="page-card">
+        <p className="eyebrow">ЗА {period} ДНЕЙ</p>
+        <h2>По привычкам</h2>
+        <p className="muted">Учитываются только дни с планом, без замороженных дней.</p>
+        <div className="habit-breakdown">
+          {breakdown.map(({habit, done, planned, rate}) => (
+            <article key={habit.id}>
+              <div><strong>{habit.title}</strong><small>{planned ? `${done} из ${planned} запланированных` : 'Нет запланированных дней'}</small></div>
+              <meter min={0} max={100} value={rate ?? 0} aria-label={habit.title + ': ' + (rate === null ? 'нет плана' : rate + '%')} />
+              <b>{rate === null ? '—' : rate + '%'}</b>
+            </article>
+          ))}
+          {!breakdown.length && <p>Добавьте привычку, чтобы увидеть статистику.</p>}
         </div>
       </section>
     </>

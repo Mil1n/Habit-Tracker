@@ -99,3 +99,13 @@ export function suggestedTime(habits: Habit[], today: string) {
     ),
   )
 }
+
+// Compare habits against their actual planned days; freeze days are excluded.
+export function habitBreakdown(habits: Habit[], today: string, length: 7 | 28 | 90) {
+  return habits.map(habit => {
+    const days = timeline([habit], today, length)
+    const done = days.reduce((sum, day) => sum + day.done, 0)
+    const planned = days.reduce((sum, day) => sum + day.total, 0)
+    return { habit, done, planned, rate: planned ? Math.round(done / planned * 100) : null }
+  }).sort((a,b) => (b.rate ?? -1) - (a.rate ?? -1) || a.habit.title.localeCompare(b.habit.title))
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyData, parseBackup, csv } from './backup'
-import { average, experience, goalProgress, observations, suggestedTime, timeline } from './analytics'
+import { average, experience, goalProgress, observations, suggestedTime, timeline, habitBreakdown } from './analytics'
 import { dayStats, plannedOn, streaks, toggleFreeze, upsertEntry, isScheduled } from './habits'
 import { pending } from './reminders'
 import { recentDays, weekday, weekStart } from './dates'
@@ -124,4 +124,11 @@ it('rejects duplicate weekly protections and missing goal references', () => {
   expect(() => parseBackup(JSON.stringify({ ...data, habits: [{ ...h, entries }] }))).toThrow()
   const goal = { id: 'g', title: 'Прогулки', habitIds: ['missing'], target: 15, color: '#7567e8' }
   expect(() => parseBackup(JSON.stringify({ ...data, goals: [goal] }))).toThrow()
+})
+
+it('counts only scheduled, unfrozen habit days in a selected report interval', () => {
+  const h = toggleFreeze(done([monday, '2026-03-25']), '2026-03-24', '2026-03-26')
+  const result = habitBreakdown([h], '2026-03-26', 7)[0]
+  expect(result).toMatchObject({ done: 2, planned: 3, rate: 67 })
+  expect(habitBreakdown([h], '2026-03-20', 7)[0].rate).toBeNull()
 })
