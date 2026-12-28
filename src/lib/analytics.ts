@@ -109,3 +109,10 @@ export function habitBreakdown(habits: Habit[], today: string, length: 7 | 28 | 
     return { habit, done, planned, rate: planned ? Math.round(done / planned * 100) : null }
   }).sort((a,b) => (b.rate ?? -1) - (a.rate ?? -1) || a.habit.title.localeCompare(b.habit.title))
 }
+
+export function goalMap(data: AppData, goal: Goal) {
+  const {habits,total,percent}=goalProgress(data,goal)
+  const milestones=[25,50,75,100].map(mark=>({mark,target:Math.ceil(goal.target*mark/100),reached:total>=Math.ceil(goal.target*mark/100)}))
+  return {total,percent,remaining:Math.max(0,goal.target-total),milestones,next:milestones.find(m=>!m.reached),
+    contributions:habits.map(habit=>({habit,completed:experience([habit]).total})).sort((a,b)=>b.completed-a.completed)}
+}

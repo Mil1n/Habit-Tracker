@@ -1287,3 +1287,12 @@ header .eyebrow {
 .habit-breakdown small {display:block;opacity:.72;font-size:.8rem}
 .habit-breakdown meter {width:100%;height:.65rem}
 .habit-breakdown b {text-align:right;font-variant-numeric:tabular-nums}
+
+.goal-map {margin:12px 0;padding-top:10px;border-top:1px solid currentColor}
+.goal-map summary {cursor:pointer;font-weight:650;}
+.goal-milestones {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:0;list-style:none}
+.goal-milestones li {padding:8px 3px;text-align:center;border:1px solid currentColor;border-radius:8px;opacity:.65}
+.goal-milestones li[data-reached=true] {opacity:1;background:rgba(117,103,232,.16)}
+.goal-milestones small{display:block}
+.goal-contribution {display:grid;grid-template-columns:1fr 30px;gap:4px;padding:6px 0}
+.goal-contribution meter {grid-column:1/-1;width:100%}

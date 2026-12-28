@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Target } from 'lucide-react'
-import { goalProgress, experience } from '../lib/analytics'
+import { goalProgress, experience, goalMap } from '../lib/analytics'
 import { streaks } from '../lib/habits'
 import { Bar, Empty, Modal, type PageProps } from '../components/ui'
 import type { Goal } from '../types'
@@ -48,6 +48,7 @@ export function Goals({ data, update }: PageProps) {
       <div className="cards-grid">
         {data.goals.map((goal) => {
           const { habits, total, percent } = goalProgress(data, goal)
+          const map = goalMap(data,goal)
           return (
             <article className="page-card goal-large" key={goal.id}>
               <Target style={{ color: goal.color }} />
@@ -58,6 +59,14 @@ export function Goals({ data, update }: PageProps) {
               <b>
                 {total} / {goal.target} выполнений · {percent}%
               </b>
+              <details className="goal-map">
+                <summary>Карта цели · {map.remaining ? 'осталось '+map.remaining : 'достигнута'}</summary>
+                <ol className="goal-milestones" aria-label="Этапы цели">
+                  {map.milestones.map(m=><li key={m.mark} data-reached={m.reached}><strong>{m.reached?'✓ ':''}{m.mark}%</strong><small>{m.target}</small></li>)}
+                </ol>
+                <p>{map.next ? 'До следующего этапа: '+Math.max(0,map.next.target-total) : 'Все этапы пройдены'}</p>
+                {map.contributions.map(({habit,completed})=><div key={habit.id} className="goal-contribution"><span>{habit.icon} {habit.title}</span><b>{completed}</b><meter min={0} max={Math.max(total,1)} value={completed} aria-label={habit.title+': '+completed} /></div>)}
+              </details>
               <button className="soft" onClick={() => setEdit(goal)}>
                 Изменить
               </button>

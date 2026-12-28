@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyData, parseBackup, csv } from './backup'
-import { average, experience, goalProgress, observations, suggestedTime, timeline, habitBreakdown } from './analytics'
+import { average, experience, goalProgress, observations, suggestedTime, timeline, habitBreakdown, goalMap } from './analytics'
 import { dayStats, plannedOn, streaks, toggleFreeze, upsertEntry, isScheduled } from './habits'
 import { pending } from './reminders'
 import { recentDays, weekday, weekStart } from './dates'
@@ -131,4 +131,12 @@ it('counts only scheduled, unfrozen habit days in a selected report interval', (
   const result = habitBreakdown([h], '2026-03-26', 7)[0]
   expect(result).toMatchObject({ done: 2, planned: 3, rate: 67 })
   expect(habitBreakdown([h], '2026-03-20', 7)[0].rate).toBeNull()
+})
+
+it('maps goal milestones and linked habit contributions from actual completions',()=>{
+ const h=done([monday,'2026-03-24','2026-03-25'])
+ const result=goalMap({...data,habits:[h]}, {id:'g',title:'Goal',target:5,color:'#7567e8',habitIds:[h.id]})
+ expect(result.remaining).toBe(2);expect(result.next?.target).toBe(4)
+ expect(result.contributions[0].completed).toBe(3)
+ expect(result.milestones.filter(m=>m.reached)).toHaveLength(2)
 })
