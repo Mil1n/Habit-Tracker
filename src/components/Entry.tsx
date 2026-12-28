@@ -9,8 +9,9 @@ import {
   toggleFreeze,
   upsertEntry,
   weekProgress,
+  canLog, pauseOn, pauseLabel,
 } from '../lib/habits'
-import { dateKey, dayLabel, weekStart, shiftDate } from '../lib/dates'
+import { dateKey, dayLabel, weekStart } from '../lib/dates'
 import { Modal, type Edit } from './ui'
 
 export function Entry({
@@ -33,12 +34,13 @@ export function Entry({
   const amount = entry?.value ?? 0
   const quick = h.target >= 1000 ? 500 : h.target >= 20 ? 5 : h.target >= 3 ? 1 : h.target / 4
   const progress =
-    h.schedule.type === 'weekly' ? weekProgress(h, date).done + ' / ' + h.schedule.count + ' за неделю' : null
+    h.schedule.type === 'weekly' ? weekProgress(h, date).done + ' / ' + weekProgress(h, date).target + ' за неделю' : null
   const change = (fn: (habit: Habit) => Habit) =>
     update((d) => ({ ...d, habits: d.habits.map((item) => (item.id === h.id ? fn(item) : item)) }))
   const set = (value: number) => change((item) => upsertEntry(item, date, value))
-  const used = weekProgress(h, shiftDate(weekStart(date), 6)).protected
-  const disabled = date > dateKey()
+  const used = h.entries.some(e=>e.frozen && weekStart(e.date)===weekStart(date))
+  const pause=pauseOn(h,date)
+  const disabled = date > dateKey() || !canLog(h,date)
   const status = done
     ? 'Выполнено'
     : frozen
@@ -72,6 +74,7 @@ export function Entry({
             </span>
           )}
           {progress && <span>{progress}</span>}
+          {pause && <span className="pause-status">Пауза · {pauseLabel(pause.reason)}</span>}
         </div>
         {h.type !== 'boolean' && !frozen && (
           <div className="mini-bar">

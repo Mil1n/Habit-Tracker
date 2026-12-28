@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
 import { dateKey, fromKey, dayLabel } from '../lib/dates'
-import { canLog, dayStats } from '../lib/habits'
+import { canLog, dayStats, entryFor, pauseOn, pauseLabel } from '../lib/habits'
 import { Entry } from '../components/Entry'
 import type { PageProps } from '../components/ui'
 
@@ -13,7 +13,8 @@ export function Calendar({ data, today, update, initial }: { initial?: string } 
   const first = new Date(year, month, 1)
   const count = new Date(year, month + 1, 0).getDate()
   const cells = Array.from({ length: count }, (_, i) => dateKey(new Date(year, month, i + 1)))
-  const planned = data.habits.filter((h) => canLog(h, selected))
+  const paused=data.habits.filter(h=>pauseOn(h,selected)&&(!h.archivedOn||selected<h.archivedOn)&&selected>=h.schedule.startDate)
+  const planned = data.habits.filter((h) => canLog(h, selected)|| (paused.includes(h)&&!!entryFor(h,selected)))
   const move = (delta: number) => select(dateKey(new Date(year, month + delta, 1)))
   return (
     <div className="calendar-layout">
@@ -59,6 +60,7 @@ export function Calendar({ data, today, update, initial }: { initial?: string } 
           {dayLabel(selected)} {data.moods[selected]}
         </h2>
         {selected > today && <p className="muted">Будущие дни доступны только для просмотра.</p>}
+        {paused.length>0 && <div className="pause-empty"><h3>Запланированный отдых</h3>{paused.map(h=><p className="pause-status" key={h.id}>{h.title} · {pauseLabel(pauseOn(h,selected)!.reason)}</p>)}</div>}
         {planned.length ? (
           planned.map((h) => <Entry key={h.id + selected} habit={h} date={selected} update={update} detail />)
         ) : (

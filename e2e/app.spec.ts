@@ -130,43 +130,115 @@ test('uses browser notifications once for unfinished plans', async ({ page, cont
   expect(notifications).toEqual(['Осталось привычек на сегодня — 1'])
 })
 
-test('syncs two devices and retains both versions after offline edits', async ({
+test('syncs two devices, combines independent marks and preserves conflicting versions and racing edits', async ({
   browser,
   page,
   context,
 }) => {
   const other = await browser.newPage()
+  const fixed=new Date('2026-03-26T14:00:00Z')
+  await page.clock.setFixedTime(fixed)
+  await other.clock.setFixedTime(fixed)
   async function connect(device: Page) {
     await device.goto('/#settings')
     await device.getByLabel('Ключ устройства').fill('1'.repeat(64))
     await button(device, 'Подключить').click()
   }
+  async function changeValue(device:Page,value:string){
+    await button(device,'Изменить значение Бег').click()
+    await device.locator('input[name=value]').fill(value)
+    await button(device,'Сохранить').click()
+  }
+  const stored=(device:Page)=>device.evaluate(()=>JSON.parse(localStorage.getItem('better-state-v3')!))
   await page.goto('/')
-  await create(page, 'Бег')
+  await button(page,'Новая привычка').click()
+  await page.getByLabel('Название',{exact:true}).fill('Бег')
+  await button(page,'Время').click()
+  await page.getByLabel('Цель в минутах').fill('20')
+  await page.getByLabel('Начало расписания').fill('2026-03-20')
+  await button(page,'Сохранить').click()
   await connect(page)
   await expect(page.getByText('Синхронизировано · Версия 1')).toBeVisible()
   await connect(other)
-  await button(other, 'Загрузить с сервера').click()
+  await button(other, 'Загрузить с сервера').click() // different legacy/initial copies require an explicit choice
   await other.goto('/#today')
-  await expect(button(other, 'Отметить Бег')).toBeVisible()
+  await expect(button(other,'Отметить Бег')).toBeVisible()
+
   await context.setOffline(true)
   await page.goto('/#today')
   await create(page, 'Плавание')
-  await button(other, 'Отметить Бег').click()
+  await page.goto('/#calendar/2026-03-25')
+  await button(page,'Отметить Бег').click()
+  await button(other,'+5').click()
   await other.goto('/#settings')
   await expect(other.getByText('Синхронизировано · Версия 2')).toBeVisible()
+  await context.setOffline(false)
+  await page.goto('/#settings')
+  await expect(page.getByText('Синхронизировано · Версия 3')).toBeVisible()
+  expect(await page.locator('.conflict').count()).toBe(0)
+  const merged=await stored(page)
+  expect(merged.data.version).toBe(4)
+  expect(merged.data.habits.find((h:any)=>h.title==='Бег').entries.map((e:any)=>[e.date,e.value])).toEqual([['2026-03-25',20],['2026-03-26',5]])
+  expect(merged.data.habits.some((h:any)=>h.title==='Плавание')).toBe(true)
+  await button(other,'Проверить сейчас').click()
+  await expect(other.getByText('Синхронизировано · Версия 3')).toBeVisible()
+  await other.goto('/#today')
+  await expect(button(other,'Отметить Плавание')).toBeVisible()
+
+  // Different values for the same record must be explicitly resolved.
+  await context.setOffline(true)
+  await page.goto('/#today')
+  await changeValue(page,'10')
+  await changeValue(other,'15')
+  await other.goto('/#settings')
+  await expect(other.getByText('Синхронизировано · Версия 4')).toBeVisible()
   await context.setOffline(false)
   await page.goto('/#settings')
   await expect(page.locator('.conflict')).toContainText('На устройстве привычек — 2')
   const copy = page.waitForEvent('download')
   await button(page, 'Оставить местную копию').click()
   const backup = JSON.parse(await readFile(await (await copy).path(), 'utf8'))
-  expect(backup.habits[0].entries[0].completed).toBe(true)
-  await expect(page.getByText('Синхронизировано · Версия 3')).toBeVisible()
-  await button(other, 'Проверить сейчас').click()
-  await expect(other.getByText('Синхронизировано · Версия 3')).toBeVisible()
-  await other.goto('/#today')
-  await expect(button(other, 'Отметить Плавание')).toBeVisible()
+  expect(backup.habits.find((h:any)=>h.title==='Бег').entries.find((e:any)=>e.date==='2026-03-26').value).toBe(15)
+  expect(backup.connection).toBeUndefined()
+  await expect(page.getByText('Синхронизировано · Версия 5')).toBeVisible()
+
+  // A local edit while a real encrypted PUT is delayed must remain dirty
+  // and be sent in the next revision, not be overwritten by its old response.
+  let releasePut!:()=>void,seenPut!:()=>void
+  const waiting=new Promise<void>(r=>releasePut=r),seen=new Promise<void>(r=>seenPut=r)
+  let held=false
+  await page.route('**/api/sync',async route=>{
+    if(route.request().method()==='PUT'&&!held){held=true;seenPut();await waiting}
+    await route.continue()
+  })
+  await page.goto('/#today')
+  await changeValue(page,'12')
+  await seen
+  await changeValue(page,'20')
+  releasePut()
+  await page.goto('/#settings')
+  await expect(page.getByText('Синхронизировано · Версия 7')).toBeVisible()
+  const final=await stored(page)
+  expect(final.data.habits.find((h:any)=>h.title==='Бег').entries.find((e:any)=>e.date==='2026-03-26').value).toBe(20)
+  await button(other,'Проверить сейчас').click()
+  await expect(other.getByText('Синхронизировано · Версия 7')).toBeVisible()
+
+  // Simulate a quota limit that allows one snapshot but not the optional
+  // ancestor. New data still saves and syncs, without an ancestor retry loop.
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem
+    Storage.prototype.setItem=function(key,value){
+      if(key==='better-state-v3'&&JSON.parse(value).connection?.ancestor)throw new DOMException('fixture quota','QuotaExceededError')
+      return original.call(this,key,value)
+    }
+  })
+  await page.getByLabel('Ваше имя').fill('Локальный профиль')
+  await button(page,'Сохранить').click()
+  await expect(page.getByText('Синхронизировано · Версия 8')).toBeVisible()
+  const quota=await stored(page)
+  expect(quota.data.settings.name).toBe('Локальный профиль')
+  expect(quota.connection.ancestor).toBeUndefined()
+  expect(quota.connection.ancestorOmitted).toBe(true)
   await other.close()
 })
 

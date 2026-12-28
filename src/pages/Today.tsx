@@ -3,12 +3,13 @@ import { Bar, type PageProps, type Edit } from '../components/ui'
 import { Entry } from '../components/Entry'
 import { average, goalProgress, timeline } from '../lib/analytics'
 import { weekday, dayLabel } from '../lib/dates'
-import { dayStats, plannedOn, streaks, streakUnit } from '../lib/habits'
+import { dayStats, plannedOn, streaks, streakUnit, pauseOn, pauseLabel } from '../lib/habits'
 
 type TodayProps = PageProps & { edit: Edit; create: () => void; openWidget: () => void; compact: boolean }
 export function Today(props: TodayProps) {
   const { data, today, update, edit, create, compact, openWidget } = props
   const habits = data.habits.filter((h) => plannedOn(h, today))
+  const paused=data.habits.filter(h=>!h.archived&&pauseOn(h,today))
   const { done, total, rate } = dayStats(habits, today)
   const lead = data.habits
     .filter((h) => !h.archived)
@@ -64,6 +65,9 @@ export function Today(props: TodayProps) {
               </button>
             )}
           </div>
+          {paused.length>0 && <div className="pause-empty"><h3>На паузе · {paused.length}</h3>
+            {paused.map(h=><p key={h.id} className="pause-status">{h.title} · {pauseLabel(pauseOn(h,today)!.reason)} до {dayLabel(pauseOn(h,today)!.endDate)}</p>)}
+            {!compact && <a className="link" href="#habits">Управлять паузами</a>}</div>}
           {habits.length === 0 && (
             <div className="empty compact-empty">
               <div>

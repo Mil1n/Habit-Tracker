@@ -1296,3 +1296,19 @@ header .eyebrow {
 .goal-milestones small{display:block}
 .goal-contribution {display:grid;grid-template-columns:1fr 30px;gap:4px;padding:6px 0}
 .goal-contribution meter {grid-column:1/-1;width:100%}
+
+/* Habit Studio navigation and planned rest periods. */
+.studio-nav-label { margin: 14px 12px 3px; color: var(--muted); font-size: .73rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.sidebar nav a { min-width: 0; overflow-wrap: anywhere; }
+.pause-list { display: grid; gap: 8px; margin: 12px 0; }
+.pause-card { border: 1px solid var(--line); padding: 12px; border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pause-card > div { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.pause-card small { display: block; color: var(--muted); }
+.pause-status { color: var(--muted); font-size: .86rem; }
+.pause-form { display: grid; gap: 10px; }
+.pause-form label { min-width: 0; }
+.pause-form input, .pause-form select { min-width: 0; max-width: 100%; }
+.pause-note { margin: 8px 0; font-size: .9rem; color: var(--muted); }
+.pause-empty { border: 1px dashed var(--line); padding: 12px; border-radius: 12px; margin-block: 10px; }
+.manage-row .pause-button { padding-inline: 10px; }
+@media (max-width: 540px) { .manage-row .pause-button { font-size: .8rem; } .pause-card .soft { min-height: 40px; } }

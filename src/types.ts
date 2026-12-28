@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { dateKey, fromKey, weekStart } from './lib/dates'
+import { dateKey, daysBetween, fromKey, weekStart } from './lib/dates'
+
+import { routinesSchema, challengesSchema } from './studio/plans-schema'
+import { weeklyReviewsSchema } from './studio/review-schema'
+import { avoidHabitsSchema } from './studio/avoid-schema'
 
 // Use the interpreter even when the app is served with a strict Content Security Policy.
 z.config({ jitless: true })
@@ -34,6 +38,15 @@ const entry = z
     frozen: z.boolean().optional(),
   })
   .refine((e) => !e.frozen || (!e.completed && e.value === 0))
+const pause = z.object({
+  startDate: date,
+  endDate: date,
+  reason: z.enum(['vacation', 'illness', 'rest', 'other']),
+}).refine((p) => p.startDate <= p.endDate && daysBetween(p.startDate, p.endDate) <= 365)
+const pauses = z.array(pause).max(52).refine((items) => {
+  const sorted = [...items].sort((a,b) => a.startDate.localeCompare(b.startDate))
+  return sorted.every((p,i) => i === 0 || sorted[i-1].endDate < p.startDate)
+})
 const habit = z
   .object({
     id,
@@ -46,6 +59,7 @@ const habit = z
     unit: z.string().max(32),
     entries: z.array(entry),
     schedule,
+    pauses: pauses.optional(),
     archived: z.boolean().optional(),
     archivedOn: date.optional(),
     createdAt: date,
@@ -66,11 +80,15 @@ const settings = z.object({
 })
 export const trackerSchema = z
   .object({
-    version: z.literal(3),
+    version: z.union([z.literal(3), z.literal(4)]),
     settings,
     habits: z.array(habit),
     goals: z.array(goal),
     moods: z.record(date, z.enum(['😕', '😐', '🙂', '😊', '🤩'])),
+    routines: routinesSchema.optional(),
+    challenges: challengesSchema.optional(),
+    weeklyReviews: weeklyReviewsSchema.optional(),
+    avoidHabits: avoidHabitsSchema.optional(),
   })
   .refine((data) => {
     const ids = new Set(data.habits.map((h) => h.id))
@@ -88,6 +106,7 @@ export const trackerSchema = z
 
 export type AppData = z.infer<typeof trackerSchema>
 export type Habit = z.infer<typeof habit>
+export type Pause = z.infer<typeof pause>
 export type HabitEntry = z.infer<typeof entry>
 export type Schedule = z.infer<typeof schedule>
 export type Goal = z.infer<typeof goal>

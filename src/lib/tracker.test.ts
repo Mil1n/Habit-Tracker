@@ -98,14 +98,14 @@ describe('backup boundary', () => {
       habits: [{ ...h, entries: [...h.entries, ...h.entries] }],
     }
     const result = parseBackup(JSON.stringify(legacy))
-    expect(result.version).toBe(3)
+    expect(result.version).toBe(4)
     expect(result.habits[0].entries).toHaveLength(1)
     expect(result.settings).not.toHaveProperty('notifications')
   })
   it('rejects invalid versions, dates, duplicates and malformed JSON', () => {
     for (const bad of [
       null,
-      { ...data, version: 4 },
+      { ...data, version: 5 },
       { ...data, habits: [habit, habit] },
       { ...data, habits: [{ ...habit, createdAt: '2026-02-29' }] },
     ]) {

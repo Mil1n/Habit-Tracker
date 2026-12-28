@@ -30,7 +30,7 @@ describe('encrypted offline snapshot', () => {
     vi.stubGlobal('fetch', fetch)
     await expect(synchronize(connection, data)).rejects.toThrow('offline')
     expect(connection.dirty).toBe(true)
-    expect(await synchronize(connection, data)).toEqual({ data, revision: 1, conflict: false })
+    expect(await synchronize(connection, data)).toMatchObject({ data, revision: 1, conflict: false, dirty: false, direction: 'push', ancestor: {revision: 1, data} })
     expect(JSON.stringify(fetch.mock.calls)).not.toContain(key)
     expect(JSON.stringify(fetch.mock.calls)).not.toContain(data.settings.name)
   })

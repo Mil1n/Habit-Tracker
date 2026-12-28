@@ -2,7 +2,7 @@ import { trackerSchema, type AppData } from '../types'
 import { dateKey } from './dates'
 
 export const emptyData = (): AppData => ({
-  version: 3,
+  version: 4,
   habits: [],
   goals: [],
   moods: {},
@@ -22,7 +22,8 @@ export function parseBackup(text: string): AppData {
       if (h.archived) h.archivedOn = dateKey()
     }
   }
-  return trackerSchema.parse(raw)
+  const parsed=trackerSchema.parse(raw)
+  return {...parsed,version:4}
 }
 
 export function migrateLocal(storage: Storage) {

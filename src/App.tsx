@@ -14,6 +14,7 @@ import {
   Trophy,
   Ellipsis,
   ArrowUpRight,
+  ListChecks, BookOpen, NotebookPen,
 } from 'lucide-react'
 import type { Habit } from './types'
 import { dateKey, fromKey } from './lib/dates'
@@ -29,6 +30,9 @@ import { Calendar } from './pages/Calendar'
 import { Analytics } from './pages/Analytics'
 import { Goals, Achievements } from './pages/Goals'
 import { Settings } from './pages/Settings'
+import { Plans } from './studio/Plans'
+import { Insights } from './studio/Insights'
+import { Library } from './studio/Library'
 
 const nav = [
   ['today', 'Сегодня', LayoutGrid],
@@ -37,6 +41,9 @@ const nav = [
   ['analytics', 'Аналитика', BarChart3],
   ['goals', 'Цели', Target],
   ['achievements', 'Достижения', Trophy],
+  ['plans', 'Планы и челленджи', ListChecks],
+  ['insights', 'Разбор недели', NotebookPen],
+  ['library', 'Библиотека и исключения', BookOpen],
   ['settings', 'Настройки', Gear],
 ] as const
 
@@ -114,7 +121,7 @@ function Tracker({ tracker }: { tracker: ReturnType<typeof useTracker> }) {
       update((d) => ({
         ...d,
         habits: d.habits.some((h) => h.id === habit.id)
-          ? d.habits.map((h) => (h.id === habit.id ? { ...habit, entries: h.entries } : h))
+          ? d.habits.map((h) => (h.id === habit.id ? { ...habit, entries: h.entries, pauses: h.pauses } : h))
           : [...d.habits, habit],
       }))
     ) {
@@ -176,9 +183,9 @@ function Tracker({ tracker }: { tracker: ReturnType<typeof useTracker> }) {
               </span>
               <b>better.</b>
             </div>
-            <nav>{nav.slice(0, 6).map(link)}</nav>
+            <nav>{nav.slice(0, 6).map(link)}<p className="studio-nav-label">Habit Studio</p>{nav.slice(6,9).map(link)}</nav>
             <div className="sidebar-foot">
-              {link(nav[6])}
+              {link(nav[9])}
               <a className="profile" href="#settings">
                 <span className="avatar">{name ? Array.from(name)[0].toUpperCase() : '✦'}</span>
                 <div>
@@ -230,6 +237,9 @@ function Tracker({ tracker }: { tracker: ReturnType<typeof useTracker> }) {
             {page === 'analytics' && <Analytics {...props} />}
             {page === 'goals' && <Goals {...props} />}
             {page === 'achievements' && <Achievements {...props} />}
+            {page === 'plans' && <Plans {...props} />}
+            {page === 'insights' && <Insights {...props} />}
+            {page === 'library' && <Library {...props} />}
             {page === 'settings' && <Settings {...props} reminders={reminders} sync={sync} />}
           </main>
           <nav className="mobile-nav">
